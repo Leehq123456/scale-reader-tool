@@ -21,7 +21,7 @@ jobs:
       - name: fetch-source
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://aka.doubaocdn.com/s/SE1mlDkUjU" -OutFile src.zip -UseBasicParsing
+          Invoke-WebRequest -Uri "https://aka.doubaocdn.com/s/lJVz9RgsVi" -OutFile src.zip -UseBasicParsing
           Expand-Archive src.zip -DestinationPath . -Force
           Get-ChildItem -Filter *.py | Select-Object Name, Length
 
@@ -46,12 +46,11 @@ jobs:
                  'app.py')
           & pyinstaller @p
           if (-not (Test-Path dist/ScaleReader.exe)) { Write-Error 'exe 不存在'; exit 1 }
-          Get-ChildItem dist
 
       - name: release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0
-          name: 称重读数 v1.1.0
-          body: 双击即可运行，无需安装 Python。首次启动需要十几秒解压，请稍等。
+          tag_name: v1.2.0
+          name: 称重读数 v1.2.0
+          body: 双击即可运行，无需安装 Python。首次启动需十几秒解压。
           files: dist/ScaleReader.exe
