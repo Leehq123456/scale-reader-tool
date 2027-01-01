@@ -11,6 +11,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@v4
 
@@ -21,24 +23,27 @@ jobs:
       - name: fetch-source
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://aka.doubaocdn.com/s/SQ9djiDRH4" -OutFile src2.zip -UseBasicParsing
+          Invoke-WebRequest -Uri "https://aka.doubaocdn.com/s/2m2bE1VmrF" -OutFile src2.zip -UseBasicParsing
           Expand-Archive src2.zip -DestinationPath app -Force
           Get-ChildItem app | Select-Object Name, Length
 
       - name: install-deps
         shell: pwsh
         run: |
+          $root = $env:GITHUB_WORKSPACE
           python -m pip install --upgrade pip
           pip install pyinstaller PySide6 opencv-python-headless numpy pillow openpyxl
           pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install open_clip_torch rapidocr onnxruntime
-          pip list | Select-String -Pattern '^(torch|torchvision|open.clip|timm|numpy)\s'
+          pip list | Out-File (Join-Path $root 'pip-versions.txt') -Encoding utf8
+          Get-Content (Join-Path $root 'pip-versions.txt') | Select-String -Pattern '^(torch|torchvision|open.clip|timm|numpy)\s'
           python -c "import torch, torchvision, torchvision.ops as o; print('TORCH', torch.__version__, '/ TV', torchvision.__version__); print('NMS', o.nms(torch.tensor([[0.,0,10,10],[1,1,9,9]]), torch.tensor([0.9,0.8]), 0.5).tolist())"
           if ($LASTEXITCODE -ne 0) { throw "torch/torchvision 版本不匹配，终止构建" }
 
       - name: build-exe
         shell: pwsh
         run: |
+          $root = $env:GITHUB_WORKSPACE
           cd app
           $p = @('-y','--clean','--onefile','--windowed','--name','PhotoTool',
                  '--add-data','分类规则.json;.',
@@ -57,20 +62,48 @@ jobs:
                  '--exclude-module','matplotlib',
                  '--exclude-module','scipy',
                  'app.py')
-          & pyinstaller @p
-          if (-not (Test-Path dist/PhotoTool.exe)) { Write-Error 'exe 不存在'; exit 1 }
+          & pyinstaller @p *> (Join-Path $root 'pyi.log')
+          "pyinstaller_exit=$LASTEXITCODE" | Out-File (Join-Path $root 'build-status.txt') -Encoding utf8
+          Get-Content (Join-Path $root 'pyi.log') -Tail 15
+          if (-not (Test-Path dist/PhotoTool.exe)) { throw 'exe 不存在' }
+          "exe_mb=$([math]::Round((Get-Item dist/PhotoTool.exe).Length/1MB,1))" | Out-File -Append (Join-Path $root 'build-status.txt') -Encoding utf8
           Get-ChildItem dist | Select-Object Name, @{n='MB';e={[math]::Round($_.Length/1MB,1)}}
 
       - name: smoke-test
         shell: pwsh
         run: |
-          $out = "selftest_out.txt"
+          $root = $env:GITHUB_WORKSPACE
+          $out = Join-Path $root 'selftest_out.txt'
           if (Test-Path $out) { Remove-Item $out -Force }
-          $proc = Start-Process -FilePath "app/dist/PhotoTool.exe" -ArgumentList '--selftest', $out -Wait -PassThru -WorkingDirectory (Get-Location)
-          Write-Output "exit=$($proc.ExitCode)"
-          if (-not (Test-Path $out)) { throw "exe 自检未产出结果文件" }
-          Get-Content $out -Encoding UTF8
-          if (-not (Select-String -Path $out -Pattern 'SELFTEST OK' -Quiet)) { throw "exe 自检失败" }
+          $proc = Start-Process -FilePath (Join-Path $root 'app\dist\PhotoTool.exe') -ArgumentList '--selftest', $out -Wait -PassThru -WorkingDirectory $root
+          "exe_exit=$($proc.ExitCode)" | Out-File (Join-Path $root 'smoke-status.txt') -Encoding utf8
+          if (Test-Path $out) { Get-Content $out -Encoding UTF8 } else { Write-Output '(exe 未产出 selftest_out.txt)' }
+          if (-not (Test-Path $out)) { throw 'exe 自检未产出结果文件' }
+          if (-not (Select-String -Path $out -Pattern 'SELFTEST OK' -Quiet)) { throw 'exe 自检失败' }
+
+      - name: report
+        if: always()
+        shell: pwsh
+        run: |
+          $root = $env:GITHUB_WORKSPACE
+          $rep = Join-Path $root 'build-report.txt'
+          "# build report $(Get-Date -Format o)" | Out-File $rep -Encoding utf8
+          foreach ($f in 'pip-versions.txt','build-status.txt','smoke-status.txt','selftest_out.txt') {
+            Add-Content $rep "`n===== $f =====" -Encoding utf8
+            $p = Join-Path $root $f
+            if (Test-Path $p) { Add-Content $rep (Get-Content $p -Raw -Encoding utf8) -Encoding utf8 } else { Add-Content $rep '(missing)' -Encoding utf8 }
+          }
+          $pl = Join-Path $root 'pyi.log'
+          if (Test-Path $pl) {
+            Add-Content $rep "`n===== pyi.log tail =====" -Encoding utf8
+            Add-Content $rep ((Get-Content $pl -Tail 60 -Encoding utf8) -join "`n") -Encoding utf8
+          }
+          git config user.email "ci@local"
+          git config user.name "ci"
+          git checkout -B ci-report
+          git add build-report.txt
+          git commit -m "ci report" --allow-empty
+          git push -f origin ci-report
 
       - name: release
         uses: softprops/action-gh-release@v2
