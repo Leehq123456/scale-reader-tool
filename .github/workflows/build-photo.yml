@@ -23,7 +23,7 @@ jobs:
       - name: fetch-source
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://aka.doubaocdn.com/s/2m2bE1VmrF" -OutFile src2.zip -UseBasicParsing
+          Invoke-WebRequest -Uri "https://aka.doubaocdn.com/s/pyX1BxbCmY" -OutFile src2.zip -UseBasicParsing
           Expand-Archive src2.zip -DestinationPath app -Force
           Get-ChildItem app | Select-Object Name, Length
 
@@ -60,8 +60,14 @@ jobs:
                  '--exclude-module','PySide6.QtQml',
                  '--exclude-module','tkinter',
                  '--exclude-module','matplotlib',
-                 '--exclude-module','scipy',
-                 'app.py')
+                 '--exclude-module','scipy')
+          $tvdir = python -c "import torchvision, os; print(os.path.dirname(torchvision.__file__))"
+          Write-Output "torchvision dir: $tvdir"
+          foreach ($f in (Get-ChildItem $tvdir -Filter *.pyd)) {
+            Write-Output "add-binary: $($f.Name)"
+            $p += @('--add-binary', ($f.FullName + ';torchvision'))
+          }
+          $p += 'app.py'
           & pyinstaller @p *> (Join-Path $root 'pyi.log')
           "pyinstaller_exit=$LASTEXITCODE" | Out-File (Join-Path $root 'build-status.txt') -Encoding utf8
           Get-Content (Join-Path $root 'pyi.log') -Tail 15
