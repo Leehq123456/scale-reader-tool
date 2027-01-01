@@ -21,7 +21,7 @@ jobs:
       - name: fetch-source
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://aka.doubaocdn.com/s/PdhNnFUjvg" -OutFile src2.zip -UseBasicParsing
+          Invoke-WebRequest -Uri "https://aka.doubaocdn.com/s/VebfCm20sM" -OutFile src2.zip -UseBasicParsing
           Expand-Archive src2.zip -DestinationPath app -Force
           Get-ChildItem app | Select-Object Name, Length
 
@@ -59,7 +59,7 @@ jobs:
       - name: release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.0
-          name: 图片识别 v2.0.0（拖拽分类 + 称重）
-          body: 把照片拖进窗口，自动分到五个类别文件夹，桶装称重的顺便读秤并汇总。首次运行需下载识别模型（约350MB），之后离线可用。
+          tag_name: v3.0.0
+          name: 图片识别 v3.0.0（五类独立目录 + 手工复核）
+          body: 拖入即自动分类并移动归档；五个类别各自指定目录，目录内按业务日期分文件夹；分不准的列在下方由人手动归类。
           files: app/dist/PhotoTool.exe
