@@ -21,7 +21,7 @@ jobs:
       - name: fetch-source
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://aka.doubaocdn.com/s/VebfCm20sM" -OutFile src2.zip -UseBasicParsing
+          Invoke-WebRequest -Uri "https://aka.doubaocdn.com/s/SQ9djiDRH4" -OutFile src2.zip -UseBasicParsing
           Expand-Archive src2.zip -DestinationPath app -Force
           Get-ChildItem app | Select-Object Name, Length
 
@@ -32,6 +32,9 @@ jobs:
           pip install pyinstaller PySide6 opencv-python-headless numpy pillow openpyxl
           pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install open_clip_torch rapidocr onnxruntime
+          pip list | Select-String -Pattern '^(torch|torchvision|open.clip|timm|numpy)\s'
+          python -c "import torch, torchvision, torchvision.ops as o; print('TORCH', torch.__version__, '/ TV', torchvision.__version__); print('NMS', o.nms(torch.tensor([[0.,0,10,10],[1,1,9,9]]), torch.tensor([0.9,0.8]), 0.5).tolist())"
+          if ($LASTEXITCODE -ne 0) { throw "torch/torchvision 版本不匹配，终止构建" }
 
       - name: build-exe
         shell: pwsh
@@ -42,6 +45,8 @@ jobs:
                  '--add-data','样本;样本',
                  '--collect-all','rapidocr',
                  '--collect-all','open_clip',
+                 '--collect-binaries','torchvision',
+                 '--collect-data','torchvision',
                  '--exclude-module','PySide6.QtWebEngineCore',
                  '--exclude-module','PySide6.QtWebEngineWidgets',
                  '--exclude-module','PySide6.Qt3DCore',
@@ -56,10 +61,21 @@ jobs:
           if (-not (Test-Path dist/PhotoTool.exe)) { Write-Error 'exe 不存在'; exit 1 }
           Get-ChildItem dist | Select-Object Name, @{n='MB';e={[math]::Round($_.Length/1MB,1)}}
 
+      - name: smoke-test
+        shell: pwsh
+        run: |
+          $out = "selftest_out.txt"
+          if (Test-Path $out) { Remove-Item $out -Force }
+          $proc = Start-Process -FilePath "app/dist/PhotoTool.exe" -ArgumentList '--selftest', $out -Wait -PassThru -WorkingDirectory (Get-Location)
+          Write-Output "exit=$($proc.ExitCode)"
+          if (-not (Test-Path $out)) { throw "exe 自检未产出结果文件" }
+          Get-Content $out -Encoding UTF8
+          if (-not (Select-String -Path $out -Pattern 'SELFTEST OK' -Quiet)) { throw "exe 自检失败" }
+
       - name: release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.0.0
-          name: 图片识别 v3.0.0（五类独立目录 + 手工复核）
-          body: 拖入即自动分类并移动归档；五个类别各自指定目录，目录内按业务日期分文件夹；分不准的列在下方由人手动归类。
+          tag_name: v3.0.1
+          name: 图片识别 v3.0.1（修复拖图报错）
+          body: 修复打包缺少 torchvision 的 _C_stable 扩展导致拖图时报 operator torchvision::nms does not exist；含构建自检。
           files: app/dist/PhotoTool.exe
