@@ -23,7 +23,7 @@ jobs:
       - name: fetch-source
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://aka.doubaocdn.com/s/xrTJLgvDoV" -OutFile src2.zip -UseBasicParsing
+          Invoke-WebRequest -Uri "https://aka.doubaocdn.com/s/tGeTz4cB82" -OutFile src2.zip -UseBasicParsing
           Expand-Archive src2.zip -DestinationPath app -Force
           Get-ChildItem app | Select-Object Name, Length
 
@@ -114,7 +114,7 @@ jobs:
       - name: release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.1.0
-          name: 图片识别 v3.1.0（读数/分类更稳，运行更流畅）
-          body: 修复拖图与运行卡顿、顶部「打开」没反应、地面猪杂误判、称重读数读错（10.36/52.38）；读数拿不准标黄显示候选值、不计入合计、确认后才计入。
+          tag_name: v3.2.0
+          name: 图片识别 v3.2.0（毛玻璃界面、称重 1.46 读对、分类补样本）
+          body: 界面改苹果风毛玻璃：顶部目录折叠做小、待人工确认放大放第三位、结果表缩小放最下，删掉台账选择行；称重读数修复小数点与指示灯粘连导致的 1.46 误读（读成 11.46），10.36/52.38/48.70/1.46 均读对；分类补硬判据词（进场前死亡→A、单位kg→B）并补 5 张样本。
           files: app/dist/PhotoTool.exe
