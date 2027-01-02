@@ -23,7 +23,7 @@ jobs:
       - name: fetch-source
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://aka.doubaocdn.com/s/pyX1BxbCmY" -OutFile src2.zip -UseBasicParsing
+          Invoke-WebRequest -Uri "https://aka.doubaocdn.com/s/xrTJLgvDoV" -OutFile src2.zip -UseBasicParsing
           Expand-Archive src2.zip -DestinationPath app -Force
           Get-ChildItem app | Select-Object Name, Length
 
@@ -114,7 +114,7 @@ jobs:
       - name: release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.0.1
-          name: 图片识别 v3.0.1（修复拖图报错）
-          body: 修复打包缺少 torchvision 的 _C_stable 扩展导致拖图时报 operator torchvision::nms does not exist；含构建自检。
+          tag_name: v3.1.0
+          name: 图片识别 v3.1.0（读数/分类更稳，运行更流畅）
+          body: 修复拖图与运行卡顿、顶部「打开」没反应、地面猪杂误判、称重读数读错（10.36/52.38）；读数拿不准标黄显示候选值、不计入合计、确认后才计入。
           files: app/dist/PhotoTool.exe
